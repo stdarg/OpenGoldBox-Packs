@@ -19,3 +19,7 @@ The first pack contains [replacement artwork](https://github.com/stdarg/OpenGold
 Each JSON file in `catalog/` describes one current pack. The release contains a signed `catalog-v1.json` and the changed ZIPs. Each entry specifies a fixed release tag, version, game IDs, coverage, credited previews, byte counts and a SHA-256 digest. Earlier ZIPs remain at their versioned URLs.
 
 The catalog envelope carries a base64 payload and an RSA-SHA256 signature over the decoded payload bytes. OpenGoldBox verifies that signature with the public key in the game. A copy of the public key is included here for independent verification. No signing credentials belong in this repository.
+
+## Publishing
+
+Maintainers upload new packs to a draft release. The [publishing workflow](.github/workflows/publish.yml) then signs the catalog and makes the release public, once the owner approves the run. The [release steps](https://github.com/stdarg/OpenGoldBox/blob/main/docs/ASSET-PACKS.md#asset-packs-releasing) work from any computer and do not need the signing key.

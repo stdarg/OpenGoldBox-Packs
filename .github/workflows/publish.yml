@@ -1,0 +1,59 @@
+# Signs the catalog and publishes a draft release that
+# `tools/asset_packs.py upload` made. The steps of a release are in
+# https://github.com/stdarg/OpenGoldBox/blob/main/docs/ASSET-PACKS.md#asset-packs-releasing
+name: Publish asset packs
+run-name: Publish ${{ inputs.tag }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of the draft release to publish
+        required: true
+
+permissions:
+  contents: write
+
+concurrency: publish
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    # Holds the signing key. Each run waits for the owner's approval.
+    environment: release
+    steps:
+      - name: Check out the catalog
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: packs
+          persist-credentials: false
+
+      # This code can read the signing key, so it stays at a reviewed commit.
+      - name: Check out the publishing tool
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: stdarg/OpenGoldBox
+          ref: 535c2b6216d30f64ee242e31f495033b12da5535
+          path: game
+          persist-credentials: false
+          sparse-checkout: |
+            tools
+            src/OpenGold.Formats/include
+
+      - name: Sign the catalog and publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNING_KEY: ${{ secrets.CATALOG_SIGNING_KEY }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          key="$RUNNER_TEMP/catalog-key.pem"
+          trap 'rm -f "$key"' EXIT
+          (umask 077; printf '%s\n' "$SIGNING_KEY" > "$key")
+          unset SIGNING_KEY
+          if ! openssl pkey -in "$key" -pubout | cmp - packs/catalog-v1.pub
+          then
+            echo "::error::CATALOG_SIGNING_KEY is missing or does not match catalog-v1.pub"
+            exit 1
+          fi
+          python3 game/tools/asset_packs.py publish --tag "$TAG" --key "$key" packs/catalog/*.json
